@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Red-Black Tree Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --paper:#f7f4ec;
+    --surface:#fffdf8;
+    --ink:#1d2027;
+    --muted:#6b6f7a;
+    --hair:#e4ddcf;
+    --indigo:#34338a;
+    --indigo-soft:#e9e9f6;
+    --red:#d83a4a;
+    --black-node:#20242e;
+    --amber:#f5b301;
+    --edge:#bcb6a6;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,sans-serif;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    padding:40px 20px 64px;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+  header{margin-bottom:28px;}
+  .eyebrow{
+    font-family:"IBM Plex Mono",monospace;
+    font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--indigo);margin:0 0 10px;
+  }
+  h1{
+    font-family:"Fraunces",Georgia,serif;
+    font-weight:600;font-size:clamp(30px,5vw,46px);
+    line-height:1.05;margin:0 0 10px;letter-spacing:-.01em;
+  }
+  .lede{color:var(--muted);font-size:16px;max-width:60ch;margin:0;}
+
+  .panel{
+    background:var(--surface);
+    border:1px solid var(--hair);
+    border-radius:16px;
+    padding:18px;
+    margin-top:24px;
+  }
+
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+  input[type=number]{
+    width:96px;height:38px;padding:0 12px;
+    font-family:"IBM Plex Mono",monospace;font-size:15px;
+    border:1px solid var(--hair);border-radius:9px;background:#fff;color:var(--ink);
+  }
+  input[type=number]:focus{outline:none;border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-soft);}
+  button{
+    height:38px;padding:0 14px;
+    font-family:"IBM Plex Sans",sans-serif;font-size:14px;font-weight:500;
+    border:1px solid var(--hair);border-radius:9px;background:#fff;color:var(--ink);
+    cursor:pointer;transition:background .15s,border-color .15s,transform .05s;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  button:hover{background:var(--paper);border-color:#cfc7b5;}
+  button:active{transform:scale(.97);}
+  button.primary{background:var(--indigo);border-color:var(--indigo);color:#fff;}
+  button.primary:hover{background:#2a2974;}
+  button.icon{width:38px;padding:0;justify-content:center;font-size:18px;}
+  .spacer{flex:1;}
+  .stepcount{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--muted);min-width:84px;text-align:center;}
+  .speed{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);}
+  input[type=range]{accent-color:var(--indigo);width:110px;}
+
+  .stage{margin-top:14px;background:linear-gradient(0deg,#fbf9f3,#fffdf8);border:1px solid var(--hair);border-radius:13px;padding:6px;overflow:hidden;}
+  svg{display:block;width:100%;height:auto;overflow:visible;}
+
+  .narrate{display:flex;align-items:center;gap:12px;margin-top:16px;min-height:44px;}
+  .chip{
+    font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:500;
+    padding:5px 11px;border-radius:8px;background:var(--indigo-soft);color:var(--indigo);
+    white-space:nowrap;letter-spacing:.02em;
+  }
+  .narrate-text{color:var(--ink);font-size:15.5px;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:24px;}
+  @media(max-width:660px){.grid2{grid-template-columns:1fr;}}
+  .card h3{font-family:"Fraunces",serif;font-weight:600;font-size:18px;margin:0 0 12px;}
+  ol.props{margin:0;padding-left:20px;}
+  ol.props li{font-size:14.5px;color:var(--ink);margin-bottom:9px;}
+  ol.props li span{color:var(--muted);}
+  .legend{display:flex;flex-direction:column;gap:12px;}
+  .legend .row{display:flex;align-items:center;gap:10px;font-size:14.5px;}
+  .dot{width:18px;height:18px;border-radius:50%;flex:none;}
+  .dot.red{background:var(--red);}
+  .dot.black{background:var(--black-node);border:1.5px solid rgba(0,0,0,.15);}
+  .dot.ring{background:#fff;border:3px solid var(--amber);}
+  .legend .note{color:var(--muted);font-size:13.5px;line-height:1.5;}
+
+  footer{margin-top:30px;color:var(--muted);font-size:13px;text-align:center;}
+  footer code{font-family:"IBM Plex Mono",monospace;background:#fff;border:1px solid var(--hair);padding:1px 6px;border-radius:6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Balanced binary search trees</p>
+    <h1>Red-black tree visualizer</h1>
+    <p class="lede">Insert values and watch the tree rebalance itself. Every recoloring and rotation is a separate, narrated step — scrub back and forth, or let it play.</p>
+  </header>
+
+  <div class="panel">
+    <div class="controls">
+      <input id="val" type="number" placeholder="value" aria-label="value to insert" />
+      <button class="primary" id="insert">+ Insert</button>
+      <button id="rand">Random</button>
+      <button id="example">Load example</button>
+      <button id="reset">Reset</button>
+      <span class="spacer"></span>
+      <div class="speed"><span>slow</span><input id="speed" type="range" min="0" max="100" value="50" aria-label="animation speed" /><span>fast</span></div>
+      <button class="icon" id="prev" aria-label="previous step">&#8249;</button>
+      <button class="icon" id="playpause" aria-label="play or pause">&#9654;</button>
+      <span class="stepcount" id="stepcount">step 0 / 0</span>
+      <button class="icon" id="next" aria-label="next step">&#8250;</button>
+    </div>
+
+    <div class="stage">
+      <svg id="svg" viewBox="0 0 680 360" role="img" aria-label="red-black tree diagram">
+        <g id="edges"></g>
+        <g id="nodes"></g>
+      </svg>
+    </div>
+
+    <div class="narrate">
+      <span class="chip" id="case">start</span>
+      <span class="narrate-text" id="text">Insert a value to begin.</span>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel card">
+      <h3>The five properties</h3>
+      <ol class="props">
+        <li>Every node is red or black.</li>
+        <li>The root is black.</li>
+        <li>Every leaf (the NIL sentinel) is black.</li>
+        <li>A red node has two black children <span>— no two reds in a row.</span></li>
+        <li>Every path from a node to its leaves has the same number of black nodes.</li>
+      </ol>
+    </div>
+    <div class="panel card">
+      <h3>Reading the picture</h3>
+      <div class="legend">
+        <div class="row"><span class="dot red"></span> red node</div>
+        <div class="row"><span class="dot black"></span> black node</div>
+        <div class="row"><span class="dot ring"></span> node the current step is acting on</div>
+        <p class="note">NIL leaves are hidden to keep things readable. Insertion only ever breaks property&nbsp;2 or&nbsp;4, and the three cases fix that while preserving property&nbsp;5.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Self-contained — runs offline. To turn it into a project: drop the logic into <code>RedBlackTree.ts</code>, render with React + SVG, deploy free on Vercel or GitHub&nbsp;Pages.
+  </footer>
+</div>
+
+<script>
+(function(){
+  var RED='red', BLACK='black';
+  var NIL={color:BLACK,isNil:true}; NIL.left=NIL.right=NIL.parent=NIL;
+  var root=NIL, steps=[], idx=0, timer=null, isPlaying=false;
+
+  function mk(k){return {key:k,color:RED,left:NIL,right:NIL,parent:NIL};}
+
+  function leftRotate(x){
+    var y=x.right; x.right=y.left;
+    if(y.left!==NIL) y.left.parent=x;
+    y.parent=x.parent;
+    if(x.parent===NIL) root=y; else if(x===x.parent.left) x.parent.left=y; else x.parent.right=y;
+    y.left=x; x.parent=y;
+  }
+  function rightRotate(x){
+    var y=x.left; x.left=y.right;
+    if(y.right!==NIL) y.right.parent=x;
+    y.parent=x.parent;
+    if(x.parent===NIL) root=y; else if(x===x.parent.right) x.parent.right=y; else x.parent.left=y;
+    y.right=x; x.parent=y;
+  }
+
+  function serialize(){
+    var nodes={};
+    (function walk(n,p){
+      if(n===NIL) return;
+      nodes[n.key]={key:n.key,color:n.color,left:n.left!==NIL?n.left.key:null,right:n.right!==NIL?n.right.key:null,parent:p};
+      walk(n.left,n.key); walk(n.right,n.key);
+    })(root,null);
+    return {nodes:nodes, root: root!==NIL?root.key:null};
+  }
+  function snap(label,text,hi){ steps.push({snap:serialize(),label:label,text:text,hi:hi||[]}); }
+
+  function insertKey(k){
+    var z=mk(k), y=NIL, x=root;
+    while(x!==NIL){ y=x; if(z.key<x.key) x=x.left; else if(z.key>x.key) x=x.right; else return false; }
+    z.parent=y;
+    if(y===NIL) root=z; else if(z.key<y.key) y.left=z; else y.right=z;
+    snap('BST insert','Placed '+k+' as a red leaf where a normal BST would put it.',[k]);
+    fixup(z);
+    root.color=BLACK;
+    snap('done','Balanced. The root is forced black; all red-black properties hold.',[]);
+    return true;
+  }
+
+  function fixup(z){
+    while(z.parent.color===RED){
+      if(z.parent===z.parent.parent.left){
+        var u=z.parent.parent.right;
+        if(u.color===RED){
+          z.parent.color=BLACK; u.color=BLACK; z.parent.parent.color=RED;
+          snap('Case 1','Uncle is red: recolor parent and uncle black, grandparent red, then move the problem up to the grandparent.',[z.parent.key,u.key,z.parent.parent.key]);
+          z=z.parent.parent;
+        } else {
+          if(z===z.parent.right){ z=z.parent; leftRotate(z); snap('Case 2','Uncle is black and z is a right child: left-rotate the parent to turn this into Case 3.',[z.key]); }
+          z.parent.color=BLACK; z.parent.parent.color=RED; var g=z.parent.parent;
+          rightRotate(g);
+          snap('Case 3','Uncle is black and z is a left child: recolor and right-rotate the grandparent. Done on this side.',[z.parent.key]);
+        }
+      } else {
+        var u2=z.parent.parent.left;
+        if(u2.color===RED){
+          z.parent.color=BLACK; u2.color=BLACK; z.parent.parent.color=RED;
+          snap('Case 1','Uncle is red (mirror): recolor parent and uncle black, grandparent red, push the problem up.',[z.parent.key,u2.key,z.parent.parent.key]);
+          z=z.parent.parent;
+        } else {
+          if(z===z.parent.left){ z=z.parent; rightRotate(z); snap('Case 2','Uncle is black and z is a left child (mirror): right-rotate the parent.',[z.key]); }
+          z.parent.color=BLACK; z.parent.parent.color=RED; var g2=z.parent.parent;
+          leftRotate(g2);
+          snap('Case 3','Uncle is black and z is a right child (mirror): recolor and left-rotate the grandparent.',[z.parent.key]);
+        }
+      }
+    }
+  }
+
+  var SVG=document.getElementById('svg'), EL=document.getElementById('edges'), NL=document.getElementById('nodes');
+  var nodeEl={}, edgeEl={}, curPos={}, startPos={}, targetPos={};
+  var curVB={x:0,y:0,w:680,h:360}, startVB={}, targetVB={}, animStart=null;
+  var DUR=560, PAUSE=520;
+
+  function setSpeed(v){ var t=v/100; DUR=Math.round(900-t*640); PAUSE=Math.round(820-t*560); }
+
+  function layout(s){
+    var pos={}, i=0, maxD=0;
+    (function ino(k,d){ if(k==null) return; var n=s.nodes[k]; ino(n.left,d+1); pos[k]={ix:i++,d:d}; maxD=Math.max(maxD,d); ino(n.right,d+1); })(s.root,0);
+    var count=i, SP=Math.max(34,Math.min(60,600/Math.max(count,1))), LV=64, PADX=30, TOP=34, px={};
+    for(var k in pos) px[k]={x:PADX+pos[k].ix*SP,y:TOP+pos[k].d*LV};
+    return {px:px, vb:{x:0,y:0,w:Math.max(680,PADX*2+(count-1)*SP),h:Math.max(360,TOP*2+maxD*LV)}, keys:Object.keys(pos)};
+  }
+  function ease(p){ return p<0.5?2*p*p:1-Math.pow(-2*p+2,2)/2; }
+
+  function render(step){
+    var s=step.snap, hi=step.hi, lay=layout(s);
+    targetPos={}; lay.keys.forEach(function(k){ targetPos[k]=lay.px[k]; });
+    var present={}; lay.keys.forEach(function(k){present[k]=1;});
+    for(var k in nodeEl){ if(!present[k]){ nodeEl[k].g.remove(); delete nodeEl[k]; delete curPos[k]; } }
+
+    var edgesNeeded={};
+    Object.keys(s.nodes).forEach(function(k){ var n=s.nodes[k]; if(n.parent!=null) edgesNeeded[n.parent+'_'+k]=[n.parent,k]; });
+    for(var e in edgeEl){ if(!edgesNeeded[e]){ edgeEl[e].remove(); delete edgeEl[e]; } }
+    for(var e2 in edgesNeeded){
+      if(!edgeEl[e2]){
+        var ln=document.createElementNS('http://www.w3.org/2000/svg','line');
+        ln.setAttribute('stroke','#bcb6a6'); ln.setAttribute('stroke-width','2');
+        EL.appendChild(ln); edgeEl[e2]=ln;
+      }
+      edgeEl[e2]._pc=edgesNeeded[e2];
+    }
+
+    Object.keys(s.nodes).forEach(function(k){
+      var n=s.nodes[k];
+      if(!nodeEl[k]){
+        var g=document.createElementNS('http://www.w3.org/2000/svg','g');
+        g.style.opacity=0; g.style.transition='opacity .4s ease';
+        var ring=document.createElementNS('http://www.w3.org/2000/svg','circle');
+        ring.setAttribute('r','22'); ring.setAttribute('fill','none'); ring.setAttribute('stroke','#f5b301'); ring.setAttribute('stroke-width','3');
+        ring.style.opacity=0; ring.style.transition='opacity .3s ease';
+        var c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+        c.setAttribute('r','17'); c.setAttribute('stroke','rgba(0,0,0,.12)'); c.setAttribute('stroke-width','1.5');
+        c.style.transition='fill .45s ease';
+        var t=document.createElementNS('http://www.w3.org/2000/svg','text');
+        t.setAttribute('text-anchor','middle'); t.setAttribute('dy','5'); t.setAttribute('fill','#fff');
+        t.setAttribute('font-size','14'); t.setAttribute('font-weight','500'); t.setAttribute('font-family','IBM Plex Mono, monospace');
+        g.appendChild(ring); g.appendChild(c); g.appendChild(t); NL.appendChild(g);
+        nodeEl[k]={g:g,c:c,t:t,ring:ring}; curPos[k]=targetPos[k];
+        requestAnimationFrame(function(){ g.style.opacity=1; });
+      }
+      nodeEl[k].t.textContent=k;
+      nodeEl[k].c.setAttribute('fill', n.color===RED?'#d83a4a':'#20242e');
+      nodeEl[k].ring.style.opacity=(hi.indexOf(parseInt(k,10))>=0)?1:0;
+    });
+
+    startPos={}; for(var kk in targetPos){ startPos[kk]=curPos[kk]?{x:curPos[kk].x,y:curPos[kk].y}:targetPos[kk]; }
+    targetVB=lay.vb; startVB={x:curVB.x,y:curVB.y,w:curVB.w,h:curVB.h};
+    animStart=null; requestAnimationFrame(frame);
+
+    document.getElementById('case').textContent=step.label;
+    document.getElementById('text').textContent=step.text;
+    document.getElementById('stepcount').textContent='step '+(idx+1)+' / '+steps.length;
+  }
+
+  function frame(ts){
+    if(animStart===null) animStart=ts;
+    var p=Math.min(1,(ts-animStart)/DUR), e=ease(p);
+    for(var k in targetPos){
+      var sp=startPos[k]||targetPos[k];
+      curPos[k]={x:sp.x+(targetPos[k].x-sp.x)*e, y:sp.y+(targetPos[k].y-sp.y)*e};
+      if(nodeEl[k]) nodeEl[k].g.setAttribute('transform','translate('+curPos[k].x+','+curPos[k].y+')');
+    }
+    for(var ed in edgeEl){
+      var pc=edgeEl[ed]._pc, a=curPos[pc[0]], b=curPos[pc[1]];
+      if(a&&b){ edgeEl[ed].setAttribute('x1',a.x); edgeEl[ed].setAttribute('y1',a.y); edgeEl[ed].setAttribute('x2',b.x); edgeEl[ed].setAttribute('y2',b.y); }
+    }
+    curVB={x:startVB.x+(targetVB.x-startVB.x)*e,y:startVB.y+(targetVB.y-startVB.y)*e,w:startVB.w+(targetVB.w-startVB.w)*e,h:startVB.h+(targetVB.h-startVB.h)*e};
+    SVG.setAttribute('viewBox',curVB.x+' '+curVB.y+' '+curVB.w+' '+curVB.h);
+    if(p<1) requestAnimationFrame(frame);
+  }
+
+  var ppBtn=document.getElementById('playpause');
+  function setPlaying(v){ isPlaying=v; ppBtn.innerHTML=v?'&#10073;&#10073;':'&#9654;'; }
+  function stop(){ if(timer){clearTimeout(timer);timer=null;} setPlaying(false); }
+  function play(from){
+    if(timer){clearTimeout(timer);timer=null;}
+    setPlaying(true); idx=from; render(steps[idx]);
+    if(idx<steps.length-1) timer=setTimeout(function(){ play(idx+1); }, DUR+PAUSE);
+    else setPlaying(false);
+  }
+
+  function doInsert(k){
+    if(isNaN(k)) return;
+    steps=[]; snap('insert','Inserting '+k+' …',[]);
+    if(!insertKey(k)){ steps=[]; snap('skip',k+' is already in the tree (duplicates ignored).',[]); idx=0; render(steps[0]); return; }
+    play(0);
+  }
+  function findKey(k){ var f=false; (function w(n){ if(n===NIL)return; if(n.key===k)f=true; w(n.left); w(n.right); })(root); return f; }
+
+  document.getElementById('insert').onclick=function(){ var v=parseInt(document.getElementById('val').value,10); doInsert(v); document.getElementById('val').value=''; };
+  document.getElementById('val').addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ var v=parseInt(this.value,10); doInsert(v); this.value=''; } });
+  document.getElementById('rand').onclick=function(){ var v,g=0; do{ v=Math.floor(Math.random()*99)+1; g++; }while(findKey(v)&&g<200); doInsert(v); };
+  document.getElementById('reset').onclick=function(){ stop(); root=NIL; steps=[]; for(var k in nodeEl)nodeEl[k].g.remove(); for(var e in edgeEl)edgeEl[e].remove(); nodeEl={}; edgeEl={}; curPos={}; curVB={x:0,y:0,w:680,h:360}; SVG.setAttribute('viewBox','0 0 680 360'); document.getElementById('case').textContent='start'; document.getElementById('text').textContent='Insert a value to begin.'; document.getElementById('stepcount').textContent='step 0 / 0'; };
+  document.getElementById('example').onclick=function(){ stop(); root=NIL; [26,17,41,14,21,30,47,10,16,19,23,28,38,7,12,15,20,35,39,3].forEach(function(k){ insertKey(k); }); steps=[]; snap('example','Loaded a 20-node example. Insert more values to watch it rebalance.',[]); idx=0; render(steps[0]); };
+  document.getElementById('prev').onclick=function(){ stop(); if(idx>0){ idx--; render(steps[idx]); } };
+  document.getElementById('next').onclick=function(){ stop(); if(idx<steps.length-1){ idx++; render(steps[idx]); } };
+  ppBtn.onclick=function(){ if(steps.length<2) return; if(isPlaying) stop(); else play(idx>=steps.length-1?0:idx); };
+  document.getElementById('speed').addEventListener('input',function(){ setSpeed(parseInt(this.value,10)); });
+  setSpeed(50);
+})();
+</script>
+</body>
+</html>
