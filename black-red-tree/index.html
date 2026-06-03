@@ -204,10 +204,13 @@
   }
 
   var strip=document.getElementById('strip');
-  function treeCard(step,i,n){
+  var statusEl=document.getElementById('status');
+  var busy=false, gen=0;
+
+  function treeCard(step,i,n,capOverride){
     var card=document.createElement('div'); card.className='tree-card'+(i===n-1&&n>1?' final':'');
     var cap=document.createElement('div'); cap.className='cap';
-    cap.textContent = i===0 ? 'before' : (i===n-1 ? 'after' : 'step '+i);
+    cap.textContent = capOverride!=null ? capOverride : (i===0 ? 'before' : (i===n-1 ? 'after' : 'step '+i));
     card.appendChild(cap); card.appendChild(renderTree(step.snap,step.hi));
     return card;
   }
@@ -219,27 +222,75 @@
     cell.appendChild(chip); if(step.note) cell.appendChild(note); cell.appendChild(g);
     return cell;
   }
-  function renderStrip(){
-    strip.innerHTML='';
-    var n=steps.length;
-    for(var i=0;i<n;i++){ if(i>0) strip.appendChild(arrowCell(steps[i])); strip.appendChild(treeCard(steps[i],i,n)); }
-    strip.scrollLeft=0;
+
+  function delay(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+  function animateIn(el){
+    el.style.opacity='0'; el.style.transform='translateY(10px) scale(.95)';
+    el.getBoundingClientRect();
+    el.style.transition='opacity .32s ease, transform .32s ease';
+    el.style.opacity='1'; el.style.transform='none';
+  }
+  function animateOut(el){
+    var w=el.offsetWidth;
+    el.style.width=w+'px'; el.style.overflow='hidden';
+    el.getBoundingClientRect();
+    el.style.transition='opacity .26s ease, transform .26s ease, width .34s ease .03s, padding .34s ease .03s, margin .34s ease .03s';
+    el.style.opacity='0'; el.style.transform='scale(.9)';
+    el.style.width='0px'; el.style.paddingLeft='0'; el.style.paddingRight='0'; el.style.marginLeft='0'; el.style.marginRight='-4px';
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 380);
   }
 
-  function doInsert(k){
-    if(isNaN(k)) return;
+  async function doInsert(k){
+    if(busy || isNaN(k)) return;
+    busy=true; var myGen=++gen;
     steps=[]; snap('before',[],'');
-    if(!insertKey(k)){ steps=[]; snap('current',[],''); renderStrip(); document.getElementById('status').textContent=k+' is already in the tree (duplicates ignored).'; return; }
-    renderStrip();
-    var fixSteps=steps.length-2;
-    document.getElementById('status').textContent='Inserted '+k+' \u2014 '+(fixSteps>0?fixSteps+' fix-up step'+(fixSteps>1?'s':''):'no fix-up needed')+'.';
+    if(!insertKey(k)){ statusEl.textContent=k+' is already in the tree (duplicates ignored).'; busy=false; return; }
+    var n=steps.length;
+
+    var kids=Array.prototype.slice.call(strip.children);
+    var keep = kids.length ? kids[kids.length-1] : null;
+    for(var r=0;r<kids.length-1;r++){ animateOut(kids[r]); await delay(95); if(myGen!==gen) return; }
+    if(kids.length>1) await delay(280);
+    if(myGen!==gen) return;
+
+    var before=treeCard(steps[0],0,n);
+    if(keep){ strip.replaceChild(before,keep); }
+    else { strip.appendChild(before); animateIn(before); await delay(150); }
+    if(myGen!==gen) return;
+
+    for(var i=1;i<n;i++){
+      var arr=arrowCell(steps[i]); strip.appendChild(arr); animateIn(arr);
+      await delay(160); if(myGen!==gen) return;
+      var tc=treeCard(steps[i],i,n); strip.appendChild(tc); animateIn(tc);
+      strip.scrollLeft=strip.scrollWidth;
+      await delay(200); if(myGen!==gen) return;
+    }
+    var fixSteps=n-2;
+    statusEl.textContent='Inserted '+k+' \u2014 '+(fixSteps>0?fixSteps+' fix-up step'+(fixSteps>1?'s':''):'no fix-up needed')+'.';
+    if(myGen===gen) busy=false;
   }
 
-  document.getElementById('insert').onclick=function(){ var v=parseInt(document.getElementById('val').value,10); doInsert(v); document.getElementById('val').value=''; };
-  document.getElementById('val').addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ var v=parseInt(this.value,10); doInsert(v); this.value=''; } });
-  document.getElementById('rand').onclick=function(){ var v,g=0; do{ v=Math.floor(Math.random()*99)+1; g++; }while(findKey(v)&&g<200); doInsert(v); };
-  document.getElementById('example').onclick=function(){ root=NIL; [26,17,41,14,21,30,47,10,16,19,23,28,38,7,12,15,20,35,39,3].forEach(function(k){ steps=[]; insertKey(k); }); steps=[{snap:serialize(),label:'example',hi:[],note:''}]; renderStrip(); document.getElementById('status').textContent='Example loaded (20 nodes). Insert a value to see its steps.'; };
-  document.getElementById('reset').onclick=function(){ root=NIL; steps=[]; strip.innerHTML=''; document.getElementById('status').textContent='Insert a value to begin.'; };
+  async function loadExample(){
+    if(busy) return;
+    busy=true; var myGen=++gen;
+    root=NIL; [26,17,41,14,21,30,47,10,16,19,23,28,38,7,12,15,20,35,39,3].forEach(function(k){ steps=[]; insertKey(k); });
+    steps=[{snap:serialize(),label:'example',hi:[],note:''}];
+    var kids=Array.prototype.slice.call(strip.children);
+    for(var r=0;r<kids.length;r++){ animateOut(kids[r]); await delay(70); if(myGen!==gen) return; }
+    if(kids.length) await delay(260);
+    if(myGen!==gen) return;
+    var card=treeCard(steps[0],0,1,'starting tree'); strip.appendChild(card); animateIn(card);
+    statusEl.textContent='Example loaded (20 nodes). Insert a value to see its steps.';
+    if(myGen===gen) busy=false;
+  }
+
+  function resetAll(){ gen++; busy=false; root=NIL; steps=[]; strip.innerHTML=''; statusEl.textContent='Insert a value to begin.'; }
+
+  document.getElementById('insert').onclick=function(){ var v=parseInt(document.getElementById('val').value,10); document.getElementById('val').value=''; doInsert(v); };
+  document.getElementById('val').addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ var v=parseInt(this.value,10); this.value=''; doInsert(v); } });
+  document.getElementById('rand').onclick=function(){ if(busy) return; var v,g=0; do{ v=Math.floor(Math.random()*99)+1; g++; }while(findKey(v)&&g<200); doInsert(v); };
+  document.getElementById('example').onclick=loadExample;
+  document.getElementById('reset').onclick=resetAll;
 })();
 </script>
 </body>
