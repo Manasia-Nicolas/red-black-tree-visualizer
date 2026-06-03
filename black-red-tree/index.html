@@ -131,8 +131,14 @@
 
     <div class="stage">
       <svg id="svg" viewBox="0 0 680 360" role="img" aria-label="red-black tree diagram">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#34338a"></path>
+          </marker>
+        </defs>
         <g id="edges"></g>
         <g id="nodes"></g>
+        <g id="anno" style="opacity:0;"></g>
       </svg>
     </div>
 
@@ -201,14 +207,14 @@
     })(root,null);
     return {nodes:nodes, root: root!==NIL?root.key:null};
   }
-  function snap(label,text,hi){ steps.push({snap:serialize(),label:label,text:text,hi:hi||[]}); }
+  function snap(label,text,hi,note){ steps.push({snap:serialize(),label:label,text:text,hi:hi||[],note:note||''}); }
 
   function insertKey(k){
     var z=mk(k), y=NIL, x=root;
     while(x!==NIL){ y=x; if(z.key<x.key) x=x.left; else if(z.key>x.key) x=x.right; else return false; }
     z.parent=y;
     if(y===NIL) root=z; else if(z.key<y.key) y.left=z; else y.right=z;
-    snap('BST insert','Placed '+k+' as a red leaf where a normal BST would put it.',[k]);
+    snap('BST insert','Placed '+k+' as a red leaf where a normal BST would put it.',[k],'new red leaf');
     fixup(z);
     root.color=BLACK;
     snap('done','Balanced. The root is forced black; all red-black properties hold.',[]);
@@ -221,32 +227,32 @@
         var u=z.parent.parent.right;
         if(u.color===RED){
           z.parent.color=BLACK; u.color=BLACK; z.parent.parent.color=RED;
-          snap('Case 1','Uncle is red: recolor parent and uncle black, grandparent red, then move the problem up to the grandparent.',[z.parent.key,u.key,z.parent.parent.key]);
+          snap('Case 1','Uncle is red: recolor parent and uncle black, grandparent red, then move the problem up to the grandparent.',[z.parent.key,u.key,z.parent.parent.key],'uncle is red \u2192 recolor');
           z=z.parent.parent;
         } else {
-          if(z===z.parent.right){ z=z.parent; leftRotate(z); snap('Case 2','Uncle is black and z is a right child: left-rotate the parent to turn this into Case 3.',[z.key]); }
+          if(z===z.parent.right){ z=z.parent; leftRotate(z); snap('Case 2','Uncle is black and z is a right child: left-rotate the parent to turn this into Case 3.',[z.key],'uncle black \u2192 rotate parent'); }
           z.parent.color=BLACK; z.parent.parent.color=RED; var g=z.parent.parent;
           rightRotate(g);
-          snap('Case 3','Uncle is black and z is a left child: recolor and right-rotate the grandparent. Done on this side.',[z.parent.key]);
+          snap('Case 3','Uncle is black and z is a left child: recolor and right-rotate the grandparent. Done on this side.',[z.parent.key],'uncle black \u2192 rotate grandparent');
         }
       } else {
         var u2=z.parent.parent.left;
         if(u2.color===RED){
           z.parent.color=BLACK; u2.color=BLACK; z.parent.parent.color=RED;
-          snap('Case 1','Uncle is red (mirror): recolor parent and uncle black, grandparent red, push the problem up.',[z.parent.key,u2.key,z.parent.parent.key]);
+          snap('Case 1','Uncle is red (mirror): recolor parent and uncle black, grandparent red, push the problem up.',[z.parent.key,u2.key,z.parent.parent.key],'uncle is red \u2192 recolor');
           z=z.parent.parent;
         } else {
-          if(z===z.parent.left){ z=z.parent; rightRotate(z); snap('Case 2','Uncle is black and z is a left child (mirror): right-rotate the parent.',[z.key]); }
+          if(z===z.parent.left){ z=z.parent; rightRotate(z); snap('Case 2','Uncle is black and z is a left child (mirror): right-rotate the parent.',[z.key],'uncle black \u2192 rotate parent'); }
           z.parent.color=BLACK; z.parent.parent.color=RED; var g2=z.parent.parent;
           leftRotate(g2);
-          snap('Case 3','Uncle is black and z is a right child (mirror): recolor and left-rotate the grandparent.',[z.parent.key]);
+          snap('Case 3','Uncle is black and z is a right child (mirror): recolor and left-rotate the grandparent.',[z.parent.key],'uncle black \u2192 rotate grandparent');
         }
       }
     }
   }
 
-  var SVG=document.getElementById('svg'), EL=document.getElementById('edges'), NL=document.getElementById('nodes');
-  var nodeEl={}, edgeEl={}, curPos={}, startPos={}, targetPos={};
+  var SVG=document.getElementById('svg'), EL=document.getElementById('edges'), NL=document.getElementById('nodes'), ANNO=document.getElementById('anno');
+  var nodeEl={}, edgeEl={}, curPos={}, startPos={}, targetPos={}, annoTarget=null;
   var curVB={x:0,y:0,w:680,h:360}, startVB={}, targetVB={}, animStart=null;
   var DUR=560, PAUSE=520;
 
@@ -304,11 +310,43 @@
 
     startPos={}; for(var kk in targetPos){ startPos[kk]=curPos[kk]?{x:curPos[kk].x,y:curPos[kk].y}:targetPos[kk]; }
     targetVB=lay.vb; startVB={x:curVB.x,y:curVB.y,w:curVB.w,h:curVB.h};
+    renderAnno(step,lay);
     animStart=null; requestAnimationFrame(frame);
 
     document.getElementById('case').textContent=step.label;
     document.getElementById('text').textContent=step.text;
     document.getElementById('stepcount').textContent='step '+(idx+1)+' / '+steps.length;
+  }
+
+  function renderAnno(step,lay){
+    var NS='http://www.w3.org/2000/svg';
+    while(ANNO.firstChild) ANNO.removeChild(ANNO.firstChild);
+    if(!step.note || !step.hi.length || !lay.px[step.hi[0]]){ ANNO.style.opacity=0; annoTarget=null; return; }
+    annoTarget=step.hi[0];
+    var side = lay.px[annoTarget].x > lay.vb.w*0.6 ? 'left' : 'right';
+
+    var line=document.createElementNS(NS,'line');
+    line.setAttribute('stroke','#34338a'); line.setAttribute('stroke-width','2.5'); line.setAttribute('marker-end','url(#arrow)');
+    var rect=document.createElementNS(NS,'rect');
+    rect.setAttribute('rx','9'); rect.setAttribute('fill','#34338a');
+    var text=document.createElementNS(NS,'text');
+    var l1=document.createElementNS(NS,'tspan'); l1.textContent=step.label;
+    l1.setAttribute('fill','#fff'); l1.setAttribute('font-weight','600'); l1.setAttribute('font-size','13'); l1.setAttribute('font-family','IBM Plex Mono, monospace');
+    var l2=document.createElementNS(NS,'tspan'); l2.textContent=step.note;
+    l2.setAttribute('fill','#cdd0f4'); l2.setAttribute('font-size','11.5'); l2.setAttribute('font-family','IBM Plex Sans, sans-serif');
+    text.appendChild(l1); text.appendChild(l2);
+    ANNO.appendChild(line); ANNO.appendChild(rect); ANNO.appendChild(text);
+
+    l1.setAttribute('x',0); l1.setAttribute('y',-3);
+    l2.setAttribute('x',0); l2.setAttribute('y',14);
+    var pad=12, bb=text.getBBox(), boxW=bb.width+pad*2, boxH=42;
+    var boxLeft = side==='right' ? 54 : -54-boxW;
+    var tailX = side==='right' ? 52 : -52;
+    var headX = side==='right' ? 21 : -21;
+    rect.setAttribute('x',boxLeft); rect.setAttribute('y',-boxH/2); rect.setAttribute('width',boxW); rect.setAttribute('height',boxH);
+    l1.setAttribute('x',boxLeft+pad); l2.setAttribute('x',boxLeft+pad);
+    line.setAttribute('x1',tailX); line.setAttribute('y1',0); line.setAttribute('x2',headX); line.setAttribute('y2',0);
+    ANNO.style.transition='opacity .35s ease'; ANNO.style.opacity=1;
   }
 
   function frame(ts){
@@ -325,6 +363,7 @@
     }
     curVB={x:startVB.x+(targetVB.x-startVB.x)*e,y:startVB.y+(targetVB.y-startVB.y)*e,w:startVB.w+(targetVB.w-startVB.w)*e,h:startVB.h+(targetVB.h-startVB.h)*e};
     SVG.setAttribute('viewBox',curVB.x+' '+curVB.y+' '+curVB.w+' '+curVB.h);
+    if(annoTarget && curPos[annoTarget]) ANNO.setAttribute('transform','translate('+curPos[annoTarget].x+','+curPos[annoTarget].y+')');
     if(p<1) requestAnimationFrame(frame);
   }
 
@@ -349,7 +388,7 @@
   document.getElementById('insert').onclick=function(){ var v=parseInt(document.getElementById('val').value,10); doInsert(v); document.getElementById('val').value=''; };
   document.getElementById('val').addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ var v=parseInt(this.value,10); doInsert(v); this.value=''; } });
   document.getElementById('rand').onclick=function(){ var v,g=0; do{ v=Math.floor(Math.random()*99)+1; g++; }while(findKey(v)&&g<200); doInsert(v); };
-  document.getElementById('reset').onclick=function(){ stop(); root=NIL; steps=[]; for(var k in nodeEl)nodeEl[k].g.remove(); for(var e in edgeEl)edgeEl[e].remove(); nodeEl={}; edgeEl={}; curPos={}; curVB={x:0,y:0,w:680,h:360}; SVG.setAttribute('viewBox','0 0 680 360'); document.getElementById('case').textContent='start'; document.getElementById('text').textContent='Insert a value to begin.'; document.getElementById('stepcount').textContent='step 0 / 0'; };
+  document.getElementById('reset').onclick=function(){ stop(); root=NIL; steps=[]; for(var k in nodeEl)nodeEl[k].g.remove(); for(var e in edgeEl)edgeEl[e].remove(); nodeEl={}; edgeEl={}; curPos={}; annoTarget=null; while(ANNO.firstChild)ANNO.removeChild(ANNO.firstChild); ANNO.style.opacity=0; curVB={x:0,y:0,w:680,h:360}; SVG.setAttribute('viewBox','0 0 680 360'); document.getElementById('case').textContent='start'; document.getElementById('text').textContent='Insert a value to begin.'; document.getElementById('stepcount').textContent='step 0 / 0'; };
   document.getElementById('example').onclick=function(){ stop(); root=NIL; [26,17,41,14,21,30,47,10,16,19,23,28,38,7,12,15,20,35,39,3].forEach(function(k){ insertKey(k); }); steps=[]; snap('example','Loaded a 20-node example. Insert more values to watch it rebalance.',[]); idx=0; render(steps[0]); };
   document.getElementById('prev').onclick=function(){ stop(); if(idx>0){ idx--; render(steps[idx]); } };
   document.getElementById('next').onclick=function(){ stop(); if(idx<steps.length-1){ idx++; render(steps[idx]); } };
