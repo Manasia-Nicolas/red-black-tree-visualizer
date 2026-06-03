@@ -31,6 +31,7 @@
   button:active{transform:scale(.97);}
   button.primary{background:var(--indigo);border-color:var(--indigo);color:#fff;}
   button.primary:hover{background:#2a2974;}
+  button.toggle[aria-pressed=true]{background:var(--black-node);border-color:var(--black-node);color:#fff;}
   .status{margin-top:12px;font-size:13.5px;color:var(--muted);font-family:"IBM Plex Mono",monospace;min-height:18px;}
 
   .strip{display:flex;align-items:center;gap:4px;overflow-x:auto;padding:14px 4px 18px;margin-top:4px;}
@@ -56,6 +57,7 @@
   .legend .row{display:flex;align-items:center;gap:10px;font-size:14.5px;}
   .dot{width:18px;height:18px;border-radius:50%;flex:none;}
   .dot.red{background:var(--red);} .dot.black{background:var(--black-node);border:1.5px solid rgba(0,0,0,.15);}
+  .dot.nil{background:var(--black-node);border:2px solid var(--black-node);border-radius:5px;}
   .dot.ring{background:#fff;border:3px solid var(--amber);}
   .legend .note{color:var(--muted);font-size:13.5px;line-height:1.5;}
   footer{margin-top:30px;color:var(--muted);font-size:13px;text-align:center;}
@@ -76,6 +78,7 @@
       <button class="primary" id="insert">+ Insert</button>
       <button id="rand">Random</button>
       <button id="example">Load example</button>
+      <button class="toggle" id="nilToggle" type="button" aria-pressed="false">Show NIL</button>
       <button id="reset">Reset</button>
     </div>
     <div class="status" id="status">Insert a value to begin.</div>
@@ -98,8 +101,9 @@
       <div class="legend">
         <div class="row"><span class="dot red"></span> red node</div>
         <div class="row"><span class="dot black"></span> black node</div>
+        <div class="row"><span class="dot nil"></span> NILL leaf</div>
         <div class="row"><span class="dot ring"></span> node the step just acted on</div>
-        <p class="note">Each arrow's label is the case applied to get from one tree to the next. The last tree (highlighted) is balanced and becomes the start of your next insertion. NIL leaves are hidden for clarity.</p>
+        <p class="note">Each arrow's label is the case applied to get from one tree to the next. The last tree (highlighted) is balanced and becomes the start of your next insertion. Use the NIL toggle to show or hide the black sentinel leaves.</p>
       </div>
     </div>
   </div>
@@ -114,7 +118,7 @@
   var NS='http://www.w3.org/2000/svg';
   var RED='red', BLACK='black';
   var NIL={color:BLACK,isNil:true}; NIL.left=NIL.right=NIL.parent=NIL;
-  var root=NIL, steps=[];
+  var root=NIL, steps=[], showNil=false;
 
   function mk(k){return {key:k,color:RED,left:NIL,right:NIL,parent:NIL};}
   function leftRotate(x){var y=x.right;x.right=y.left;if(y.left!==NIL)y.left.parent=x;y.parent=x.parent;if(x.parent===NIL)root=y;else if(x===x.parent.left)x.parent.left=y;else x.parent.right=y;y.left=x;x.parent=y;}
@@ -153,7 +157,7 @@
           rightRotate(G);
           snap('Case 3 \u00b7 rotate',[P.key,G.key],'right-rotate the grandparent');
           P.color=BLACK; G.color=RED;
-          snap('Case 3 \u00b7 recolor',[P.key,G.key],'parent \u2192 black, grandparent \u2192 red');
+          snap('Case 3 \u00b7 recolor',[P.key,G.key],'parent \u2192 black, sibling (old grandparent) \u2192 red');
         }
       } else {
         var u2=z.parent.parent.left;
@@ -167,7 +171,7 @@
           leftRotate(G2);
           snap('Case 3 \u00b7 rotate',[P2.key,G2.key],'left-rotate the grandparent');
           P2.color=BLACK; G2.color=RED;
-          snap('Case 3 \u00b7 recolor',[P2.key,G2.key],'parent \u2192 black, grandparent \u2192 red');
+          snap('Case 3 \u00b7 recolor',[P2.key,G2.key],'parent \u2192 black, sibling (old grandparent) \u2192 red');
         }
       }
     }
@@ -175,12 +179,29 @@
   function findKey(k){ var f=false; (function w(n){ if(n===NIL)return; if(n.key===k)f=true; w(n.left); w(n.right); })(root); return f; }
 
   function miniLayout(s){
-    if(s.root==null) return {px:{}, w:64, h:64, r:13, empty:true};
-    var pos={}, i=0, maxD=0;
-    (function ino(k,d){ if(k==null)return; var n=s.nodes[k]; ino(n.left,d+1); pos[k]={ix:i++,d:d}; maxD=Math.max(maxD,d); ino(n.right,d+1); })(s.root,0);
-    var SP=32, LV=48, PADX=20, TOP=22, r=13, px={};
-    for(var k in pos) px[k]={x:PADX+pos[k].ix*SP, y:TOP+pos[k].d*LV};
-    return {px:px, w:Math.max(PADX*2, PADX*2+(i-1)*SP), h:TOP*2+maxD*LV, r:r};
+    if(s.root==null){
+      if(!showNil) return {px:{}, items:[], w:64, h:64, r:13, empty:true};
+      return {px:{rootNil:{x:32,y:26}}, items:[{id:'rootNil',isNil:true}], w:68, h:54, r:13};
+    }
+    var pos={}, items=[], i=0, maxD=0;
+    function addNil(id,parent,d){
+      if(!showNil) return;
+      pos[id]={ix:i++,d:d,parent:parent,isNil:true};
+      items.push({id:id,isNil:true,parent:parent});
+      maxD=Math.max(maxD,d);
+    }
+    (function ino(k,d,parent,side){
+      if(k==null){ addNil(parent+'-'+side+'-nil',parent,d); return; }
+      var n=s.nodes[k];
+      ino(n.left,d+1,k,'left');
+      pos[k]={ix:i++,d:d,parent:n.parent,isNil:false};
+      items.push({id:String(k),key:k,isNil:false,parent:n.parent,color:n.color});
+      maxD=Math.max(maxD,d);
+      ino(n.right,d+1,k,'right');
+    })(s.root,0,null,'root');
+    var SP=showNil?36:32, LV=48, PADX=22, TOP=22, r=13, px={};
+    for(var id in pos) px[id]={x:PADX+pos[id].ix*SP, y:TOP+pos[id].d*LV};
+    return {px:px, items:items, w:Math.max(PADX*2, PADX*2+(i-1)*SP), h:TOP*2+maxD*LV, r:r};
   }
 
   function renderTree(s,hi){
@@ -190,15 +211,20 @@
     svg.setAttribute('viewBox','0 0 '+L.w+' '+L.h);
     if(L.empty){ var e=document.createElementNS(NS,'text'); e.setAttribute('x',L.w/2); e.setAttribute('y',L.h/2+5); e.setAttribute('text-anchor','middle'); e.setAttribute('fill','#b7b1a2'); e.setAttribute('font-size','22'); e.textContent='\u2205'; svg.appendChild(e); return svg; }
     var hiSet={}; (hi||[]).forEach(function(k){ hiSet[k]=1; });
-    Object.keys(s.nodes).forEach(function(k){
-      var n=s.nodes[k], a=L.px[k];
-      if(n.parent!=null){ var b=L.px[n.parent]; var ln=document.createElementNS(NS,'line'); ln.setAttribute('x1',b.x); ln.setAttribute('y1',b.y); ln.setAttribute('x2',a.x); ln.setAttribute('y2',a.y); ln.setAttribute('stroke','#bcb6a6'); ln.setAttribute('stroke-width','1.6'); svg.appendChild(ln); }
+    L.items.forEach(function(item){
+      var a=L.px[item.id];
+      if(item.parent!=null){ var b=L.px[item.parent]; var ln=document.createElementNS(NS,'line'); ln.setAttribute('x1',b.x); ln.setAttribute('y1',b.y); ln.setAttribute('x2',a.x); ln.setAttribute('y2',a.y); ln.setAttribute('stroke','#bcb6a6'); ln.setAttribute('stroke-width','1.6'); svg.appendChild(ln); }
     });
-    Object.keys(s.nodes).forEach(function(k){
-      var n=s.nodes[k], a=L.px[k];
-      if(hiSet[k]){ var ring=document.createElementNS(NS,'circle'); ring.setAttribute('cx',a.x); ring.setAttribute('cy',a.y); ring.setAttribute('r',L.r+4); ring.setAttribute('fill','none'); ring.setAttribute('stroke','#f5b301'); ring.setAttribute('stroke-width','2.5'); svg.appendChild(ring); }
-      var c=document.createElementNS(NS,'circle'); c.setAttribute('cx',a.x); c.setAttribute('cy',a.y); c.setAttribute('r',L.r); c.setAttribute('fill', n.color===RED?'#d83a4a':'#20242e'); c.setAttribute('stroke','rgba(0,0,0,.12)'); c.setAttribute('stroke-width','1'); svg.appendChild(c);
-      var t=document.createElementNS(NS,'text'); t.setAttribute('x',a.x); t.setAttribute('y',a.y+4); t.setAttribute('text-anchor','middle'); t.setAttribute('fill','#fff'); t.setAttribute('font-size','11'); t.setAttribute('font-weight','500'); t.setAttribute('font-family','IBM Plex Mono, monospace'); t.textContent=k; svg.appendChild(t);
+    L.items.forEach(function(item){
+      var a=L.px[item.id];
+      if(!item.isNil && hiSet[item.key]){ var ring=document.createElementNS(NS,'circle'); ring.setAttribute('cx',a.x); ring.setAttribute('cy',a.y); ring.setAttribute('r',L.r+4); ring.setAttribute('fill','none'); ring.setAttribute('stroke','#f5b301'); ring.setAttribute('stroke-width','2.5'); svg.appendChild(ring); }
+      if(item.isNil){
+        var box=document.createElementNS(NS,'rect'); box.setAttribute('x',a.x-15); box.setAttribute('y',a.y-11); box.setAttribute('width','30'); box.setAttribute('height','22'); box.setAttribute('rx','5'); box.setAttribute('fill','#20242e'); box.setAttribute('stroke','#20242e'); box.setAttribute('stroke-width','1.8'); svg.appendChild(box);
+        var nt=document.createElementNS(NS,'text'); nt.setAttribute('x',a.x); nt.setAttribute('y',a.y+4); nt.setAttribute('text-anchor','middle'); nt.setAttribute('fill','#fff'); nt.setAttribute('font-size','8.5'); nt.setAttribute('font-weight','600'); nt.setAttribute('font-family','IBM Plex Mono, monospace'); nt.textContent='NILL'; svg.appendChild(nt);
+        return;
+      }
+      var c=document.createElementNS(NS,'circle'); c.setAttribute('cx',a.x); c.setAttribute('cy',a.y); c.setAttribute('r',L.r); c.setAttribute('fill', item.color===RED?'#d83a4a':'#20242e'); c.setAttribute('stroke','rgba(0,0,0,.12)'); c.setAttribute('stroke-width','1'); svg.appendChild(c);
+      var t=document.createElementNS(NS,'text'); t.setAttribute('x',a.x); t.setAttribute('y',a.y+4); t.setAttribute('text-anchor','middle'); t.setAttribute('fill','#fff'); t.setAttribute('font-size','11'); t.setAttribute('font-weight','500'); t.setAttribute('font-family','IBM Plex Mono, monospace'); t.textContent=item.key; svg.appendChild(t);
     });
     return svg;
   }
@@ -209,10 +235,24 @@
 
   function treeCard(step,i,n,capOverride){
     var card=document.createElement('div'); card.className='tree-card'+(i===n-1&&n>1?' final':'');
+    card._step=step;
     var cap=document.createElement('div'); cap.className='cap';
     cap.textContent = capOverride!=null ? capOverride : (i===0 ? 'before' : (i===n-1 ? 'after' : 'step '+i));
     card.appendChild(cap); card.appendChild(renderTree(step.snap,step.hi));
     return card;
+  }
+  function rerenderTreeCards(){
+    Array.prototype.forEach.call(strip.querySelectorAll('.tree-card'),function(card){
+      if(!card._step) return;
+      var oldSvg=card.querySelector('svg');
+      var nextSvg=renderTree(card._step.snap,card._step.hi);
+      if(oldSvg) card.replaceChild(nextSvg,oldSvg);
+    });
+  }
+  function setNilToggle(){
+    var btn=document.getElementById('nilToggle');
+    btn.setAttribute('aria-pressed',showNil?'true':'false');
+    btn.textContent=showNil?'Hide NIL':'Show NIL';
   }
   function arrowCell(step){
     var cell=document.createElement('div'); cell.className='arrow-cell';
@@ -290,7 +330,9 @@
   document.getElementById('val').addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ var v=parseInt(this.value,10); this.value=''; doInsert(v); } });
   document.getElementById('rand').onclick=function(){ if(busy) return; var v,g=0; do{ v=Math.floor(Math.random()*99)+1; g++; }while(findKey(v)&&g<200); doInsert(v); };
   document.getElementById('example').onclick=loadExample;
+  document.getElementById('nilToggle').onclick=function(){ showNil=!showNil; setNilToggle(); rerenderTreeCards(); };
   document.getElementById('reset').onclick=resetAll;
+  setNilToggle();
 })();
 </script>
 </body>
