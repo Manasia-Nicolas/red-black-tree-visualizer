@@ -143,12 +143,32 @@
     while(z.parent.color===RED){
       if(z.parent===z.parent.parent.left){
         var u=z.parent.parent.right;
-        if(u.color===RED){ z.parent.color=BLACK; u.color=BLACK; z.parent.parent.color=RED; snap('Case 1',[z.parent.key,u.key,z.parent.parent.key],'uncle is red \u2192 recolor, move up'); z=z.parent.parent; }
-        else { if(z===z.parent.right){ z=z.parent; leftRotate(z); snap('Case 2',[z.key],'uncle black \u2192 rotate parent'); } z.parent.color=BLACK; z.parent.parent.color=RED; rightRotate(z.parent.parent); snap('Case 3',[z.parent.key],'uncle black \u2192 rotate grandparent'); }
+        if(u.color===RED){
+          z.parent.color=BLACK; u.color=BLACK; z.parent.parent.color=RED;
+          snap('Case 1',[z.parent.key,u.key,z.parent.parent.key],'uncle is red \u2192 recolor, move up');
+          z=z.parent.parent;
+        } else {
+          if(z===z.parent.right){ z=z.parent; leftRotate(z); snap('Case 2',[z.key],'rotate parent \u2192 turns into Case 3'); }
+          var P=z.parent, G=z.parent.parent;
+          rightRotate(G);
+          snap('Case 3 \u00b7 rotate',[P.key,G.key],'right-rotate the grandparent');
+          P.color=BLACK; G.color=RED;
+          snap('Case 3 \u00b7 recolor',[P.key,G.key],'parent \u2192 black, grandparent \u2192 red');
+        }
       } else {
         var u2=z.parent.parent.left;
-        if(u2.color===RED){ z.parent.color=BLACK; u2.color=BLACK; z.parent.parent.color=RED; snap('Case 1',[z.parent.key,u2.key,z.parent.parent.key],'uncle is red \u2192 recolor, move up'); z=z.parent.parent; }
-        else { if(z===z.parent.left){ z=z.parent; rightRotate(z); snap('Case 2',[z.key],'uncle black \u2192 rotate parent'); } z.parent.color=BLACK; z.parent.parent.color=RED; leftRotate(z.parent.parent); snap('Case 3',[z.parent.key],'uncle black \u2192 rotate grandparent'); }
+        if(u2.color===RED){
+          z.parent.color=BLACK; u2.color=BLACK; z.parent.parent.color=RED;
+          snap('Case 1',[z.parent.key,u2.key,z.parent.parent.key],'uncle is red \u2192 recolor, move up');
+          z=z.parent.parent;
+        } else {
+          if(z===z.parent.left){ z=z.parent; rightRotate(z); snap('Case 2',[z.key],'rotate parent \u2192 turns into Case 3'); }
+          var P2=z.parent, G2=z.parent.parent;
+          leftRotate(G2);
+          snap('Case 3 \u00b7 rotate',[P2.key,G2.key],'left-rotate the grandparent');
+          P2.color=BLACK; G2.color=RED;
+          snap('Case 3 \u00b7 recolor',[P2.key,G2.key],'parent \u2192 black, grandparent \u2192 red');
+        }
       }
     }
   }
