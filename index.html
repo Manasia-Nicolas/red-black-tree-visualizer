@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Red-Black Tree Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --paper:#f7f4ec; --surface:#fffdf8; --ink:#1d2027; --muted:#6b6f7a;
+    --hair:#e4ddcf; --indigo:#34338a; --indigo-soft:#e9e9f6;
+    --red:#d83a4a; --black-node:#20242e; --amber:#f5b301; --edge:#bcb6a6;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  body{background:var(--paper); color:var(--ink); font-family:"IBM Plex Sans",system-ui,sans-serif; line-height:1.6; -webkit-font-smoothing:antialiased; padding:40px 20px 64px;}
+  .wrap{max-width:1000px;margin:0 auto;}
+  header{margin-bottom:24px;}
+  .eyebrow{font-family:"IBM Plex Mono",monospace; font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--indigo); margin:0 0 10px;}
+  h1{font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:clamp(30px,5vw,46px); line-height:1.05; margin:0 0 10px; letter-spacing:-.01em;}
+  .lede{color:var(--muted); font-size:16px; margin:0;}
+
+  .panel{background:var(--surface); border:1px solid var(--hair); border-radius:16px; padding:18px; margin-top:22px;}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+  input[type=number]{width:96px;height:38px;padding:0 12px;font-family:"IBM Plex Mono",monospace;font-size:15px;border:1px solid var(--hair);border-radius:9px;background:#fff;color:var(--ink);}
+  input[type=number]:focus{outline:none;border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-soft);}
+  button{height:38px;padding:0 14px;font-family:"IBM Plex Sans",sans-serif;font-size:14px;font-weight:500;border:1px solid var(--hair);border-radius:9px;background:#fff;color:var(--ink);cursor:pointer;transition:background .15s,border-color .15s,transform .05s;display:inline-flex;align-items:center;gap:6px;}
+  button:hover{background:var(--paper);border-color:#cfc7b5;}
+  button:active{transform:scale(.97);}
+  button.primary{background:var(--indigo);border-color:var(--indigo);color:#fff;}
+  button.primary:hover{background:#2a2974;}
+  button.danger{background:var(--red);border-color:var(--red);color:#fff;}
+  button.danger:hover{background:#be2f3d;}
+  button.toggle[aria-pressed=true]{background:var(--black-node);border-color:var(--black-node);color:#fff;}
+  .status{margin-top:12px;font-size:13.5px;color:var(--muted);font-family:"IBM Plex Mono",monospace;min-height:18px;}
+
+  .strip{display:flex;align-items:center;gap:4px;overflow-x:auto;padding:14px 4px 18px;margin-top:4px;}
+  .strip::-webkit-scrollbar{height:9px;}
+  .strip::-webkit-scrollbar-thumb{background:#d8d0bf;border-radius:9px;}
+  .tree-card{flex:0 0 auto;background:linear-gradient(0deg,#fbf9f3,#fffdf8);border:1px solid var(--hair);border-radius:13px;padding:10px 12px 8px;}
+  .tree-card .cap{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);text-align:center;margin-bottom:4px;letter-spacing:.04em;}
+  .tree-card.final{border-color:#bdbce0;box-shadow:0 0 0 2px var(--indigo-soft);}
+  .tree-card svg{display:block;}
+
+  .arrow-cell{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0 6px;min-width:104px;align-self:center;}
+  .arrow-cell .chip{font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:500;padding:3px 9px;border-radius:7px;background:var(--indigo);color:#fff;white-space:nowrap;}
+  .arrow-cell .note{font-size:11px;color:var(--muted);text-align:center;max-width:118px;line-height:1.3;}
+  .arrow-cell .glyph{font-size:30px;color:var(--indigo);line-height:.8;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px;}
+  @media(max-width:680px){.grid2{grid-template-columns:1fr;}}
+  .card h3{font-family:"Fraunces",serif;font-weight:600;font-size:18px;margin:0 0 12px;}
+  ol.props{margin:0;padding-left:20px;}
+  ol.props li{font-size:14.5px;margin-bottom:9px;}
+  ol.props li span{color:var(--muted);}
+  .legend{display:flex;flex-direction:column;gap:12px;}
+  .legend .row{display:flex;align-items:center;gap:10px;font-size:14.5px;}
+  .dot{width:18px;height:18px;border-radius:50%;flex:none;}
+  .dot.red{background:var(--red);} .dot.black{background:var(--black-node);border:1.5px solid rgba(0,0,0,.15);}
+  .dot.nil{background:var(--black-node);border:2px solid var(--black-node);border-radius:5px;}
+  .dot.ring{background:#fff;border:3px solid var(--amber);}
+  .dot.cur{background:#fff;border:3px solid #06b6d4;}
+  .legend .note{color:var(--muted);font-size:13.5px;line-height:1.5;}
+  footer{margin-top:30px;color:var(--muted);font-size:13px;text-align:center;}
+  footer code{font-family:"IBM Plex Mono",monospace;background:#fff;border:1px solid var(--hair);padding:1px 6px;border-radius:6px;}
+  .btn-group{display:flex;gap:2px;align-items:center;}
+  .help-btn{width:28px;height:28px;padding:0;border-radius:50%;font-size:13px;font-weight:700;background:#fff;border:1px solid var(--hair);color:var(--indigo);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s;}
+  .help-btn:hover{background:var(--indigo-soft);border-color:var(--indigo);}
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px;}
+  .modal-backdrop[hidden]{display:none;}
+  .modal-box{background:var(--surface);border-radius:16px;max-width:900px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+  .modal-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--hair);flex:none;}
+  .modal-title{font-family:"Fraunces",serif;font-weight:600;font-size:20px;}
+  .modal-close{width:32px;height:32px;padding:0;border-radius:50%;border:1px solid var(--hair);background:var(--paper);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;color:var(--muted);}
+  .modal-close:hover{background:var(--hair);color:var(--ink);}
+  .modal-body{overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:20px;align-items:center;}
+  .modal-body img{max-width:100%;height:auto;border-radius:8px;border:1px solid var(--hair);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Balanced binary search trees</p>
+    <h1>Red-black tree visualizer</h1>
+    <p class="lede">Insert or delete a value and the whole derivation lays out as a row of trees: the original, then each intermediate step, joined by arrows labeled with the case being applied. The last tree becomes the start of your next operation, so you always continue from where you left off.</p>
+  </header>
+
+  <div class="panel">
+    <div class="controls">
+      <input id="val" type="number" placeholder="value" aria-label="value to insert" />
+      <div class="btn-group">
+        <button class="primary" id="insert">+ Insert</button>
+        <button class="help-btn" id="insertHelp" aria-label="Insert fixup help">?</button>
+      </div>
+      <div class="btn-group">
+        <button class="danger" id="delete">− Delete</button>
+        <button class="help-btn" id="deleteHelp" aria-label="Delete fixup help">?</button>
+      </div>
+      <button id="rand">Random</button>
+      <button id="example">Load example</button>
+      <button class="toggle" id="nilToggle" type="button" aria-pressed="false">Show NIL</button>
+      <button id="reset">Reset</button>
+    </div>
+    <div class="status" id="status">Insert a value to begin.</div>
+    <div class="strip" id="strip"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel card">
+      <h3>The five properties</h3>
+      <ol class="props">
+        <li>Every node is red or black.</li>
+        <li>The root is black.</li>
+        <li>Every leaf (the NIL sentinel) is black.</li>
+        <li>A red node has two black children <span>— no two reds in a row.</span></li>
+        <li>Every path from a node to its leaves has the same number of black nodes.</li>
+      </ol>
+    </div>
+    <div class="panel card">
+      <h3>Reading the strip</h3>
+      <div class="legend">
+        <div class="row"><span class="dot red"></span> red node</div>
+        <div class="row"><span class="dot black"></span> black node</div>
+        <div class="row"><span class="dot nil"></span> NILL leaf</div>
+        <div class="row"><span class="dot ring"></span> node the step just acted on</div>
+        <div class="row"><span class="dot cur"></span> current node (x / z)</div>
+        <p class="note">Each arrow's label is the case applied to get from one tree to the next. The last tree (highlighted) is balanced and becomes the start of your next operation. The cyan ring tracks the active pointer (x in delete, z in insert); it is always shown even if NIL. Use the NIL toggle to show or hide the black sentinel leaves.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Self-contained — runs offline. To turn it into a project: drop the logic into <code>RedBlackTree.ts</code>, render each snapshot with React + SVG, deploy free on Vercel or GitHub&nbsp;Pages.
+  </footer>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitle"></span>
+      <button class="modal-close" id="modalClose" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var RED='red', BLACK='black';
+  var NIL={color:BLACK,isNil:true}; NIL.left=NIL.right=NIL.parent=NIL;
+  var root=NIL, steps=[], showNil=false;
+
+  function mk(k){return {key:k,color:RED,left:NIL,right:NIL,parent:NIL};}
+  function leftRotate(x){var y=x.right;x.right=y.left;if(y.left!==NIL)y.left.parent=x;y.parent=x.parent;if(x.parent===NIL)root=y;else if(x===x.parent.left)x.parent.left=y;else x.parent.right=y;y.left=x;x.parent=y;}
+  function rightRotate(x){var y=x.left;x.left=y.right;if(y.right!==NIL)y.right.parent=x;y.parent=x.parent;if(x.parent===NIL)root=y;else if(x===x.parent.right)x.parent.right=y;else x.parent.left=y;y.right=x;x.parent=y;}
+
+  function serialize(){
+    var nodes={};
+    (function walk(n,p){ if(n===NIL)return; nodes[n.key]={key:n.key,color:n.color,left:n.left!==NIL?n.left.key:null,right:n.right!==NIL?n.right.key:null,parent:p}; walk(n.left,n.key); walk(n.right,n.key); })(root,null);
+    return {nodes:nodes, root: root!==NIL?root.key:null};
+  }
+  function snap(label,hi,note,cur){ steps.push({snap:serialize(),label:label,hi:hi||[],note:note||'',cur:cur||null}); }
+  function curInfo(x){ if(x===NIL){ if(x.parent===NIL) return null; return{isNil:true,parentKey:x.parent.key,side:x===x.parent.left?'left':'right'}; } return{key:x.key}; }
+
+  function insertKey(k){
+    var z=mk(k), y=NIL, x=root;
+    while(x!==NIL){ y=x; if(z.key<x.key) x=x.left; else if(z.key>x.key) x=x.right; else return false; }
+    z.parent=y;
+    if(y===NIL) root=z; else if(z.key<y.key) y.left=z; else y.right=z;
+    snap('BST insert',[k],'placed as a red leaf',{key:k});
+    fixup(z);
+    var changed = root.color!==BLACK;
+    root.color=BLACK;
+    if(changed) snap('root fix',[root.key],'root forced black',{key:root.key});
+    return true;
+  }
+  function fixup(z){
+    while(z.parent.color===RED){
+      if(z.parent===z.parent.parent.left){
+        var u=z.parent.parent.right;
+        if(u.color===RED){
+          z.parent.color=BLACK; u.color=BLACK; z.parent.parent.color=RED;
+          z=z.parent.parent;
+          snap('Case 1',[z.parent.key,u.key,z.parent.parent.key],'uncle is red \u2192 recolor, move up',{key:z.key});
+        } else {
+          if(z===z.parent.right){ z=z.parent; leftRotate(z); snap('Case 2',[z.key],'rotate parent \u2192 turns into Case 3',{key:z.key}); }
+          var P=z.parent, G=z.parent.parent;
+          rightRotate(G);
+          snap('Case 3 \u00b7 rotate',[P.key,G.key],'right-rotate the grandparent',{key:z.key});
+          P.color=BLACK; G.color=RED;
+          snap('Case 3 \u00b7 recolor',[P.key,G.key],'parent \u2192 black, sibling (old grandparent) \u2192 red',{key:z.key});
+        }
+      } else {
+        var u2=z.parent.parent.left;
+        if(u2.color===RED){
+          z.parent.color=BLACK; u2.color=BLACK; z.parent.parent.color=RED;
+          snap('Case 1',[z.parent.key,u2.key,z.parent.parent.key],'uncle is red \u2192 recolor, move up',{key:z.key});
+          z=z.parent.parent;
+        } else {
+          if(z===z.parent.left){ z=z.parent; rightRotate(z); snap('Case 2',[z.key],'rotate parent \u2192 turns into Case 3',{key:z.key}); }
+          var P2=z.parent, G2=z.parent.parent;
+          leftRotate(G2);
+          snap('Case 3 \u00b7 rotate',[P2.key,G2.key],'left-rotate the grandparent',{key:z.key});
+          P2.color=BLACK; G2.color=RED;
+          snap('Case 3 \u00b7 recolor',[P2.key,G2.key],'parent \u2192 black, sibling (old grandparent) \u2192 red',{key:z.key});
+        }
+      }
+    }
+  }
+  function findKey(k){ var f=false; (function w(n){ if(n===NIL)return; if(n.key===k)f=true; w(n.left); w(n.right); })(root); return f; }
+
+  function treeMin(x){ while(x.left!==NIL) x=x.left; return x; }
+  function transplant(u,v){ if(u.parent===NIL) root=v; else if(u===u.parent.left) u.parent.left=v; else u.parent.right=v; v.parent=u.parent; }
+
+  function deleteKey(k){
+    var z=root;
+    while(z!==NIL&&z.key!==k){ if(k<z.key) z=z.left; else z=z.right; }
+    if(z===NIL) return false;
+    snap('find '+k,[k],'node to delete',{key:k});
+    var y=z,yColor=y.color,x;
+    if(z.left===NIL){
+      x=z.right;
+      transplant(z,z.right);
+      snap('splice',(x!==NIL&&!x.isNil?[x.key]:[]),'no left child → right child takes its place',curInfo(x));
+    } else if(z.right===NIL){
+      x=z.left;
+      transplant(z,z.left);
+      snap('splice',(x!==NIL&&!x.isNil?[x.key]:[]),'no right child → left child takes its place',curInfo(x));
+    } else {
+      y=treeMin(z.right); yColor=y.color; x=y.right;
+      snap('successor',[y.key],'successor = min of right subtree',{key:k});
+      if(y.parent===z){ x.parent=y; }
+      else { transplant(y,y.right); y.right=z.right; y.right.parent=y; }
+      transplant(z,y);
+      y.left=z.left; y.left.parent=y; y.color=z.color;
+      snap('replace',[y.key],"successor moves to deleted node's position",curInfo(x));
+    }
+    if(yColor===BLACK){ deleteFixup(x); }
+    root.color=BLACK;
+    return true;
+  }
+
+  function deleteFixup(x){
+    while(x!==root&&x.color===BLACK){
+      if(x===x.parent.left){
+        var w=x.parent.right;
+        if(w.color===RED){
+          w.color=BLACK; x.parent.color=RED;
+          leftRotate(x.parent);
+          snap('Case 1',[x.parent.key,w.key],'sibling red → rotate left & recolor',curInfo(x));
+          w=x.parent.right;
+        }
+        if(w.left.color===BLACK&&w.right.color===BLACK){
+          w.color=RED;
+          x=x.parent;
+          snap('Case 2',[w.key],"sibling's children both black → recolor sibling red, move up",curInfo(x));
+        } else {
+          if(w.right.color===BLACK){
+            w.left.color=BLACK; w.color=RED;
+            rightRotate(w);
+            snap('Case 3',[x.parent.key,x.parent.right.key],"sibling's right child black → rotate sibling right",curInfo(x));
+            w=x.parent.right;
+          }
+          w.color=x.parent.color; x.parent.color=BLACK; w.right.color=BLACK;
+          leftRotate(x.parent);
+          snap('Case 4',[x.parent.key,w.key],"sibling's right child red → rotate parent left, recolor, done",curInfo(x));
+          x=root;
+        }
+      } else {
+        var w2=x.parent.left;
+        if(w2.color===RED){
+          w2.color=BLACK; x.parent.color=RED;
+          rightRotate(x.parent);
+          snap('Case 1',[x.parent.key,w2.key],'sibling red → rotate right & recolor',curInfo(x));
+          w2=x.parent.left;
+        }
+        if(w2.right.color===BLACK&&w2.left.color===BLACK){
+          w2.color=RED;
+          x=x.parent;
+          snap('Case 2',[w2.key],"sibling's children both black → recolor sibling red, move up",curInfo(x));
+        } else {
+          if(w2.left.color===BLACK){
+            w2.right.color=BLACK; w2.color=RED;
+            leftRotate(w2);
+            snap('Case 3',[x.parent.key,x.parent.left.key],"sibling's left child black → rotate sibling left",curInfo(x));
+            w2=x.parent.left;
+          }
+          w2.color=x.parent.color; x.parent.color=BLACK; w2.left.color=BLACK;
+          rightRotate(x.parent);
+          snap('Case 4',[x.parent.key,w2.key],"sibling's left child red → rotate parent right, recolor, done",curInfo(x));
+          x=root;
+        }
+      }
+    }
+    x.color=BLACK;
+    snap('done',(x!==NIL&&!x.isNil?[x.key]:[]),'RB properties restored',curInfo(x));
+  }
+
+  function miniLayout(s,cur){
+    var forcedNilId=(cur&&cur.isNil&&cur.parentKey!=null)?(cur.parentKey+'-'+cur.side+'-nil'):null;
+    var curKey=(cur&&!cur.isNil)?cur.key:null;
+    if(s.root==null){
+      if(!showNil) return {px:{}, items:[], w:64, h:64, r:13, empty:true};
+      return {px:{rootNil:{x:32,y:26}}, items:[{id:'rootNil',isNil:true,isCur:forcedNilId==='rootNil'}], w:68, h:54, r:13};
+    }
+    var pos={}, items=[], i=0, maxD=0;
+    function addNil(id,parent,d){
+      if(!showNil&&id!==forcedNilId) return;
+      pos[id]={ix:i++,d:d,parent:parent,isNil:true};
+      items.push({id:id,isNil:true,parent:parent,isCur:id===forcedNilId});
+      maxD=Math.max(maxD,d);
+    }
+    (function ino(k,d,parent,side){
+      if(k==null){ addNil(parent+'-'+side+'-nil',parent,d); return; }
+      var n=s.nodes[k];
+      ino(n.left,d+1,k,'left');
+      pos[k]={ix:i++,d:d,parent:n.parent,isNil:false};
+      items.push({id:String(k),key:k,isNil:false,parent:n.parent,color:n.color,isCur:k===curKey});
+      maxD=Math.max(maxD,d);
+      ino(n.right,d+1,k,'right');
+    })(s.root,0,null,'root');
+    var SP=showNil?36:32, LV=48, PADX=22, TOP=22, r=13, px={};
+    for(var id in pos) px[id]={x:PADX+pos[id].ix*SP, y:TOP+pos[id].d*LV};
+    return {px:px, items:items, w:Math.max(PADX*2, PADX*2+(i-1)*SP), h:TOP*2+maxD*LV, r:r};
+  }
+
+  function renderTree(s,hi,cur){
+    var L=miniLayout(s,cur);
+    var svg=document.createElementNS(NS,'svg');
+    svg.setAttribute('width',L.w); svg.setAttribute('height',L.h);
+    svg.setAttribute('viewBox','0 0 '+L.w+' '+L.h);
+    if(L.empty){ var e=document.createElementNS(NS,'text'); e.setAttribute('x',L.w/2); e.setAttribute('y',L.h/2+5); e.setAttribute('text-anchor','middle'); e.setAttribute('fill','#b7b1a2'); e.setAttribute('font-size','22'); e.textContent='\u2205'; svg.appendChild(e); return svg; }
+    var hiSet={}; (hi||[]).forEach(function(k){ hiSet[k]=1; });
+    L.items.forEach(function(item){
+      var a=L.px[item.id];
+      if(item.parent!=null){ var b=L.px[item.parent]; var ln=document.createElementNS(NS,'line'); ln.setAttribute('x1',b.x); ln.setAttribute('y1',b.y); ln.setAttribute('x2',a.x); ln.setAttribute('y2',a.y); ln.setAttribute('stroke','#bcb6a6'); ln.setAttribute('stroke-width','1.6'); svg.appendChild(ln); }
+    });
+    L.items.forEach(function(item){
+      var a=L.px[item.id];
+      if(item.isCur){ var cr=document.createElementNS(NS,'circle'); cr.setAttribute('cx',a.x); cr.setAttribute('cy',a.y); cr.setAttribute('r',L.r+8); cr.setAttribute('fill','none'); cr.setAttribute('stroke','#06b6d4'); cr.setAttribute('stroke-width','2'); svg.appendChild(cr); }
+      if(!item.isNil&&hiSet[item.key]){ var ring=document.createElementNS(NS,'circle'); ring.setAttribute('cx',a.x); ring.setAttribute('cy',a.y); ring.setAttribute('r',L.r+4); ring.setAttribute('fill','none'); ring.setAttribute('stroke','#f5b301'); ring.setAttribute('stroke-width','2.5'); svg.appendChild(ring); }
+      if(item.isNil){
+        var box=document.createElementNS(NS,'rect'); box.setAttribute('x',a.x-15); box.setAttribute('y',a.y-11); box.setAttribute('width','30'); box.setAttribute('height','22'); box.setAttribute('rx','5'); box.setAttribute('fill','#20242e'); box.setAttribute('stroke','#20242e'); box.setAttribute('stroke-width','1.8'); svg.appendChild(box);
+        var nt=document.createElementNS(NS,'text'); nt.setAttribute('x',a.x); nt.setAttribute('y',a.y+4); nt.setAttribute('text-anchor','middle'); nt.setAttribute('fill','#fff'); nt.setAttribute('font-size','8.5'); nt.setAttribute('font-weight','600'); nt.setAttribute('font-family','IBM Plex Mono, monospace'); nt.textContent='NILL'; svg.appendChild(nt);
+        return;
+      }
+      var c=document.createElementNS(NS,'circle'); c.setAttribute('cx',a.x); c.setAttribute('cy',a.y); c.setAttribute('r',L.r); c.setAttribute('fill', item.color===RED?'#d83a4a':'#20242e'); c.setAttribute('stroke','rgba(0,0,0,.12)'); c.setAttribute('stroke-width','1'); svg.appendChild(c);
+      var t=document.createElementNS(NS,'text'); t.setAttribute('x',a.x); t.setAttribute('y',a.y+4); t.setAttribute('text-anchor','middle'); t.setAttribute('fill','#fff'); t.setAttribute('font-size','11'); t.setAttribute('font-weight','500'); t.setAttribute('font-family','IBM Plex Mono, monospace'); t.textContent=item.key; svg.appendChild(t);
+    });
+    return svg;
+  }
+
+  var strip=document.getElementById('strip');
+  var statusEl=document.getElementById('status');
+  var busy=false, gen=0;
+
+  function treeCard(step,i,n,capOverride){
+    var card=document.createElement('div'); card.className='tree-card'+(i===n-1&&n>1?' final':'');
+    card._step=step;
+    var cap=document.createElement('div'); cap.className='cap';
+    cap.textContent = capOverride!=null ? capOverride : (i===0 ? 'before' : (i===n-1 ? 'after' : 'step '+i));
+    card.appendChild(cap); card.appendChild(renderTree(step.snap,step.hi,step.cur));
+    return card;
+  }
+  function rerenderTreeCards(){
+    Array.prototype.forEach.call(strip.querySelectorAll('.tree-card'),function(card){
+      if(!card._step) return;
+      var oldSvg=card.querySelector('svg');
+      var nextSvg=renderTree(card._step.snap,card._step.hi,card._step.cur);
+      if(oldSvg) card.replaceChild(nextSvg,oldSvg);
+    });
+  }
+  function setNilToggle(){
+    var btn=document.getElementById('nilToggle');
+    btn.setAttribute('aria-pressed',showNil?'true':'false');
+    btn.textContent=showNil?'Hide NIL':'Show NIL';
+  }
+  function arrowCell(step){
+    var cell=document.createElement('div'); cell.className='arrow-cell';
+    var chip=document.createElement('span'); chip.className='chip'; chip.textContent=step.label;
+    var note=document.createElement('span'); note.className='note'; note.textContent=step.note||'';
+    var g=document.createElement('span'); g.className='glyph'; g.textContent='\u27F6';
+    cell.appendChild(chip); if(step.note) cell.appendChild(note); cell.appendChild(g);
+    return cell;
+  }
+
+  function delay(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+  function animateIn(el){
+    el.style.opacity='0'; el.style.transform='translateY(10px) scale(.95)';
+    el.getBoundingClientRect();
+    el.style.transition='opacity .32s ease, transform .32s ease';
+    el.style.opacity='1'; el.style.transform='none';
+  }
+  function animateOut(el){
+    var w=el.offsetWidth;
+    el.style.width=w+'px'; el.style.overflow='hidden';
+    el.getBoundingClientRect();
+    el.style.transition='opacity .26s ease, transform .26s ease, width .34s ease .03s, padding .34s ease .03s, margin .34s ease .03s';
+    el.style.opacity='0'; el.style.transform='scale(.9)';
+    el.style.width='0px'; el.style.paddingLeft='0'; el.style.paddingRight='0'; el.style.marginLeft='0'; el.style.marginRight='-4px';
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 380);
+  }
+
+  async function doInsert(k){
+    if(busy || isNaN(k)) return;
+    busy=true; var myGen=++gen;
+    steps=[]; snap('before',[],'');
+    if(!insertKey(k)){ statusEl.textContent=k+' is already in the tree (duplicates ignored).'; busy=false; return; }
+    var n=steps.length;
+
+    var kids=Array.prototype.slice.call(strip.children);
+    var keep = kids.length ? kids[kids.length-1] : null;
+    for(var r=0;r<kids.length-1;r++){ animateOut(kids[r]); await delay(95); if(myGen!==gen) return; }
+    if(kids.length>1) await delay(280);
+    if(myGen!==gen) return;
+
+    var before=treeCard(steps[0],0,n);
+    if(keep){ strip.replaceChild(before,keep); }
+    else { strip.appendChild(before); animateIn(before); await delay(150); }
+    if(myGen!==gen) return;
+
+    for(var i=1;i<n;i++){
+      var arr=arrowCell(steps[i]); strip.appendChild(arr); animateIn(arr);
+      await delay(160); if(myGen!==gen) return;
+      var tc=treeCard(steps[i],i,n); strip.appendChild(tc); animateIn(tc);
+      strip.scrollLeft=strip.scrollWidth;
+      await delay(200); if(myGen!==gen) return;
+    }
+    var fixSteps=n-2;
+    statusEl.textContent='Inserted '+k+' \u2014 '+(fixSteps>0?fixSteps+' fix-up step'+(fixSteps>1?'s':''):'no fix-up needed')+'.';
+    if(myGen===gen) busy=false;
+  }
+
+  async function doDelete(k){
+    if(busy||isNaN(k)) return;
+    busy=true; var myGen=++gen;
+    steps=[]; snap('before',[],'');
+    if(!deleteKey(k)){ statusEl.textContent=k+' is not in the tree.'; busy=false; return; }
+    var n=steps.length;
+    var kids=Array.prototype.slice.call(strip.children);
+    var keep=kids.length?kids[kids.length-1]:null;
+    for(var r=0;r<kids.length-1;r++){ animateOut(kids[r]); await delay(95); if(myGen!==gen) return; }
+    if(kids.length>1) await delay(280);
+    if(myGen!==gen) return;
+    var before=treeCard(steps[0],0,n);
+    if(keep){ strip.replaceChild(before,keep); }
+    else { strip.appendChild(before); animateIn(before); await delay(150); }
+    if(myGen!==gen) return;
+    for(var i=1;i<n;i++){
+      var arr=arrowCell(steps[i]); strip.appendChild(arr); animateIn(arr);
+      await delay(160); if(myGen!==gen) return;
+      var tc=treeCard(steps[i],i,n); strip.appendChild(tc); animateIn(tc);
+      strip.scrollLeft=strip.scrollWidth;
+      await delay(200); if(myGen!==gen) return;
+    }
+    var opSteps=n-2;
+    statusEl.textContent='Deleted '+k+' — '+(opSteps>0?opSteps+' fix-up step'+(opSteps>1?'s':''):'no fix-up needed')+'.';
+    if(myGen===gen) busy=false;
+  }
+
+  async function loadExample(){
+    if(busy) return;
+    busy=true; var myGen=++gen;
+    root=NIL; [26,17,41,14,21,30,47,10,16,19,23,28,38,7,12,15,20,35,39,3].forEach(function(k){ steps=[]; insertKey(k); });
+    steps=[{snap:serialize(),label:'example',hi:[],note:''}];
+    var kids=Array.prototype.slice.call(strip.children);
+    for(var r=0;r<kids.length;r++){ animateOut(kids[r]); await delay(70); if(myGen!==gen) return; }
+    if(kids.length) await delay(260);
+    if(myGen!==gen) return;
+    var card=treeCard(steps[0],0,1,'starting tree'); strip.appendChild(card); animateIn(card);
+    statusEl.textContent='Example loaded (20 nodes). Insert a value to see its steps.';
+    if(myGen===gen) busy=false;
+  }
+
+  function resetAll(){ gen++; busy=false; root=NIL; steps=[]; strip.innerHTML=''; statusEl.textContent='Insert a value to begin.'; }
+
+  document.getElementById('insert').onclick=function(){ var v=parseInt(document.getElementById('val').value,10); document.getElementById('val').value=''; doInsert(v); };
+  document.getElementById('delete').onclick=function(){ var v=parseInt(document.getElementById('val').value,10); document.getElementById('val').value=''; doDelete(v); };
+  document.getElementById('val').addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ var v=parseInt(this.value,10); this.value=''; doInsert(v); } });
+  document.getElementById('rand').onclick=function(){ if(busy) return; var v,g=0; do{ v=Math.floor(Math.random()*99)+1; g++; }while(findKey(v)&&g<200); doInsert(v); };
+  document.getElementById('example').onclick=loadExample;
+  document.getElementById('nilToggle').onclick=function(){ showNil=!showNil; setNilToggle(); rerenderTreeCards(); };
+  document.getElementById('reset').onclick=resetAll;
+  setNilToggle();
+
+  var helpData={
+    insert:{title:'Insert fixup — cases',imgs:['src/assets/rbt_insert_case1.svg','src/assets/rbt_insert_cases_2_3.svg']},
+    delete:{title:'Delete fixup — cases',imgs:['src/assets/rbt_delete_full_flow.svg']}
+  };
+  function openHelp(type){
+    var d=helpData[type];
+    document.getElementById('modalTitle').textContent=d.title;
+    var body=document.getElementById('modalBody');
+    body.innerHTML='';
+    d.imgs.forEach(function(src){ var img=document.createElement('img'); img.src=src; img.alt=''; body.appendChild(img); });
+    document.getElementById('modalBackdrop').removeAttribute('hidden');
+  }
+  function closeHelp(){ document.getElementById('modalBackdrop').setAttribute('hidden',''); }
+  document.getElementById('insertHelp').onclick=function(){ openHelp('insert'); };
+  document.getElementById('deleteHelp').onclick=function(){ openHelp('delete'); };
+  document.getElementById('modalClose').onclick=closeHelp;
+  document.getElementById('modalBackdrop').onclick=function(e){ if(e.target===this) closeHelp(); };
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeHelp(); });
+})();
+</script>
+</body>
+</html>
